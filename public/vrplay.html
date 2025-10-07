@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VR Learning World - Alphabet Forest</title>
+    <!-- A-Frame VR Framework -->
+    <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* General styling for the overlay UI */
+        body {
+            font-family: 'Lexend', sans-serif; /* A font designed for readability */
+            margin: 0;
+            overflow: hidden; /* Hide scrollbars */
+        }
+
+        /* Styling for the information panel that appears on interaction */
+        #info-panel {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%;
+            max-width: 400px;
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            display: none; /* Hidden by default */
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            border: 3px solid #82d9ff;
+            z-index: 1000;
+        }
+
+        #info-panel.visible {
+            display: flex;
+        }
+
+        #word-image {
+            width: 150px;
+            height: 150px;
+            object-fit: cover;
+            border-radius: 15px;
+            margin-bottom: 15px;
+            border: 2px solid #eee;
+        }
+
+        #word-text {
+            font-size: 3rem;
+            font-weight: 700;
+            color: #1e3a8a;
+            margin: 0;
+        }
+        
+        #syllable-text {
+            font-size: 1.5rem;
+            color: #3b82f6;
+            margin: 5px 0 20px 0;
+        }
+
+        .action-button {
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1rem;
+            margin: 5px;
+            transition: background-color 0.3s ease, transform 0.2s ease;
+        }
+
+        .action-button:hover {
+            background-color: #2563eb;
+            transform: scale(1.05);
+        }
+        
+        #close-button {
+             background-color: #ef4444;
+        }
+
+        #close-button:hover {
+            background-color: #dc2626;
+        }
+
+        /* Instructions overlay */
+        #instructions {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.6);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            z-index: 999;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <!-- The A-Frame Scene where the VR world lives -->
+    <a-scene background="color: #87CEEB" shadow="type: pcfsoft">
+        <!-- Assets -->
+        <a-assets>
+            <!-- A simple tree model made with primitives -->
+            <a-mixin id="tree"
+                geometry="primitive: cone; radius-bottom: 1; radius-top: 0; height: 3.5; segments-radial: 5"
+                material="color: #2E8B57; roughness: 1"></a-mixin>
+            <a-mixin id="trunk"
+                geometry="primitive: cylinder; radius: 0.2; height: 1.5"
+                material="color: #8B4513"></a-mixin>
+        </a-assets>
+
+        <!-- Environment -->
+        <a-plane position="0 0 -4" rotation="-90 0 0" width="100" height="100" color="#7CFC00" shadow></a-plane>
+        <a-sky color="#87CEEB"></a-sky>
+        
+        <!-- Lighting -->
+        <a-entity light="type: ambient; color: #CCC; intensity: 0.6"></a-entity>
+        <a-entity light="type: directional; color: #FFF; intensity: 0.8; castShadow: true" position="-2 5 3"></a-entity>
+
+        <!-- Player Camera and Cursor -->
+        <a-camera position="0 1.6 5">
+            <a-cursor color="#FFD700" fuse="false"></a-cursor>
+        </a-camera>
+
+        <!-- Welcome Sign -->
+        <a-entity position="0 2 -2">
+             <a-text value="Welcome to the Alphabet Forest!" align="center" color="#1e3a8a" width="6"></a-text>
+             <a-text value="Follow the path to learn your ABCs." align="center" color="#3b82f6" width="4" position="0 -0.5 0"></a-text>
+        </a-entity>
+
+        <!-- Forest Container -->
+        <!-- Trees and letters will be dynamically generated and placed here by the script -->
+        <a-entity id="forest-container"></a-entity>
+
+    </a-scene>
+
+    <!-- 2D HTML Overlay UI -->
+    <div id="instructions">
+        Click on a letter to learn a new word!
+        <br>
+        Use mouse to look and WASD keys to move.
+    </div>
+
+    <div id="info-panel">
+        <img id="word-image" src="https://placehold.co/150x150/FF6347/FFFFFF?text=A" alt="Word illustration">
+        <h1 id="word-text">Apple</h1>
+        <p id="syllable-text">Ap-ple</p>
+        <div>
+            <button id="speak-button" class="action-button">Listen Again</button>
+            <button id="close-button" class="action-button">Close</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const infoPanel = document.getElementById('info-panel');
+            const wordImage = document.getElementById('word-image');
+            const wordText = document.getElementById('word-text');
+            const syllableText = document.getElementById('syllable-text');
+            const speakButton = document.getElementById('speak-button');
+            const closeButton = document.getElementById('close-button');
+
+            // Data for our learning words (A-Z)
+            const wordData = {
+                'a': { word: 'Apple', syllables: 'Ap-ple', soundText: 'Apple. Ap. ple.' },
+                'b': { word: 'Ball', syllables: 'Ball', soundText: 'Ball.' },
+                'c': { word: 'Cat', syllables: 'Cat', soundText: 'Cat.' },
+                'd': { word: 'Dog', syllables: 'Dog', soundText: 'Dog.' },
+                'e': { word: 'Elephant', syllables: 'El-e-phant', soundText: 'Elephant. El e phant.' },
+                'f': { word: 'Fish', syllables: 'Fish', soundText: 'Fish.' },
+                'g': { word: 'Goat', syllables: 'Goat', soundText: 'Goat.' },
+                'h': { word: 'Hat', syllables: 'Hat', soundText: 'Hat.' },
+                'i': { word: 'Igloo', syllables: 'Ig-loo', soundText: 'Igloo. Ig loo.' },
+                'j': { word: 'Jar', syllables: 'Jar', soundText: 'Jar.' },
+                'k': { word: 'Kite', syllables: 'Kite', soundText: 'Kite.' },
+                'l': { word: 'Lion', syllables: 'Li-on', soundText: 'Lion. Li on.' },
+                'm': { word: 'Moon', syllables: 'Moon', soundText: 'Moon.' },
+                'n': { word: 'Nest', syllables: 'Nest', soundText: 'Nest.' },
+                'o': { word: 'Orange', syllables: 'Or-ange', soundText: 'Orange. Or ange.' },
+                'p': { word: 'Pig', syllables: 'Pig', soundText: 'Pig.' },
+                'q': { word: 'Queen', syllables: 'Queen', soundText: 'Queen.' },
+                'r': { word: 'Rainbow', syllables: 'Rain-bow', soundText: 'Rainbow. Rain bow.' },
+                's': { word: 'Sun', syllables: 'Sun', soundText: 'Sun.' },
+                't': { word: 'Tiger', syllables: 'Ti-ger', soundText: 'Tiger. Ti ger.' },
+                'u': { word: 'Umbrella', syllables: 'Um-brel-la', soundText: 'Umbrella. Um brel la.' },
+                'v': { word: 'Violin', syllables: 'Vi-o-lin', soundText: 'Violin. Vi o lin.' },
+                'w': { word: 'Watch', syllables: 'Watch', soundText: 'Watch.' },
+                'x': { word: 'X-ray', syllables: 'X-ray', soundText: 'X-ray.' },
+                'y': { word: 'Yo-yo', syllables: 'Yo-yo', soundText: 'Yo-yo. Yo yo.' },
+                'z': { word: 'Zebra', syllables: 'Ze-bra', soundText: 'Zebra. Ze bra.' }
+            };
+
+            // Helper function to convert HSL color string to a HEX string
+            const hslStringToHex = (hsl) => {
+                const [h, s, l] = hsl.match(/\d+/g).map(Number);
+                const sDecimal = s / 100;
+                const lDecimal = l / 100;
+                const c = (1 - Math.abs(2 * lDecimal - 1)) * sDecimal;
+                const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+                const m = lDecimal - c / 2;
+                let r = 0, g = 0, b = 0;
+
+                if (h >= 0 && h < 60) { [r, g, b] = [c, x, 0]; } 
+                else if (h >= 60 && h < 120) { [r, g, b] = [x, c, 0]; } 
+                else if (h >= 120 && h < 180) { [r, g, b] = [0, c, x]; } 
+                else if (h >= 180 && h < 240) { [r, g, b] = [0, x, c]; } 
+                else if (h >= 240 && h < 300) { [r, g, b] = [x, 0, c]; } 
+                else if (h >= 300 && h < 360) { [r, g, b] = [c, 0, x]; }
+
+                r = Math.round((r + m) * 255);
+                g = Math.round((g + m) * 255);
+                b = Math.round((b + m) * 255);
+
+                const toHex = val => val.toString(16).padStart(2, '0');
+                return `${toHex(r)}${toHex(g)}${toHex(b)}`;
+            };
+
+            // Dynamically generate the forest
+            const forestContainer = document.getElementById('forest-container');
+            const alphabet = 'abcdefghijklmnopqrstuvwxyz';
+            const radius = 18; // The radius of the circle the trees will form
+            const numTrees = alphabet.length;
+
+            for (let i = 0; i < numTrees; i++) {
+                const letter = alphabet[i];
+                const angle = (i / numTrees) * 2 * Math.PI;
+                
+                const x = radius * Math.sin(angle);
+                const z = -radius * Math.cos(angle); // Use -cos to start 'A' at the top
+                const y = 1.25;
+
+                // Create tree entity
+                const treeEntity = document.createElement('a-entity');
+                treeEntity.setAttribute('position', `${x} ${y} ${z}`);
+
+                // Trunk
+                const trunk = document.createElement('a-entity');
+                trunk.setAttribute('mixin', 'trunk');
+                trunk.setAttribute('position', '0 -0.5 0');
+                
+                // Tree Top
+                const treeTop = document.createElement('a-entity');
+                treeTop.setAttribute('mixin', 'tree');
+                treeTop.setAttribute('position', '0 1.25 0');
+
+                // Letter Sphere
+                const letterSphere = document.createElement('a-sphere');
+                letterSphere.classList.add('letter-sphere');
+                letterSphere.setAttribute('id', `letter-${letter}`);
+                letterSphere.setAttribute('radius', '0.4');
+                letterSphere.setAttribute('shadow', 'cast: true');
+
+                // Position the sphere on the tree and vary it slightly
+                const sphereX = 0.8 * Math.sin(angle * 3);
+                const sphereY = 1 + (i % 3) * 0.2;
+                const sphereZ = 0.8 * Math.cos(angle * 3);
+                letterSphere.setAttribute('position', `${sphereX} ${sphereY} ${sphereZ}`);
+
+                // Dynamically generate a nice rainbow of colors for the letters
+                const hue = Math.round((i / numTrees) * 360);
+                letterSphere.setAttribute('color', `hsl(${hue}, 80%, 60%)`);
+
+                // Text inside the sphere
+                const letterText = document.createElement('a-text');
+                letterText.setAttribute('value', letter.toUpperCase());
+                letterText.setAttribute('align', 'center');
+                letterText.setAttribute('color', '#FFFFFF');
+                letterText.setAttribute('width', '5');
+                letterText.setAttribute('position', '0 0 0.4'); // Position in front of the sphere
+
+                letterSphere.appendChild(letterText);
+                treeEntity.appendChild(trunk);
+                treeEntity.appendChild(treeTop);
+                treeEntity.appendChild(letterSphere);
+                forestContainer.appendChild(treeEntity);
+            }
+
+            let currentSoundText = '';
+
+            const speak = (text) => {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'en-US';
+                utterance.rate = 0.9;
+                window.speechSynthesis.speak(utterance);
+            };
+            
+            // This selector now works because it runs after the spheres are created
+            const letterSpheres = document.querySelectorAll('.letter-sphere');
+            letterSpheres.forEach(sphere => {
+                sphere.addEventListener('click', () => {
+                    const letter = sphere.id.split('-')[1];
+                    const data = wordData[letter];
+                    const color = sphere.getAttribute('color');
+
+                    if (data) {
+                        const hexColor = hslStringToHex(color);
+                        wordImage.src = `https://placehold.co/150x150/${hexColor}/FFFFFF?text=${data.word}`;
+                        wordImage.alt = data.word;
+                        wordText.textContent = data.word;
+                        syllableText.textContent = data.syllables;
+                        currentSoundText = data.soundText;
+
+                        infoPanel.classList.add('visible');
+                        speak(currentSoundText);
+                    }
+                });
+            });
+
+            speakButton.addEventListener('click', () => {
+                if (currentSoundText) speak(currentSoundText);
+            });
+
+            closeButton.addEventListener('click', () => {
+                infoPanel.classList.remove('visible');
+                window.speechSynthesis.cancel();
+            });
+        });
+    </script>
+</body>
+</html>
+
+
