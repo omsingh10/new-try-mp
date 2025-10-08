@@ -6,6 +6,7 @@ import SpellingWorld from './components/SpellingWorld';
 import Flashcards from './components/Flashcards';
 import VRPlayground from './components/VRPlayground';
 import StoryMode from './components/StoryMode';
+import Sidebar from './components/Sidebar';
 import { icons } from './utils/icons';
 
 function App() {
@@ -17,6 +18,7 @@ function App() {
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
   const [currentView, setCurrentView] = useState('dashboard');
+  const [assessmentProgress, setAssessmentProgress] = useState(35); // mock progress percentage
 
   useEffect(() => {
     const body = document.body;
@@ -99,43 +101,40 @@ function App() {
     }
   };
 
-  const Dashboard = () => (
-    <>
-      <header className="flex justify-between items-center mb-8">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 bg-blue-500 rounded-full flex items-center justify-center text-white">
-            <icons.robot className="w-8 h-8"/>
+  const Dashboard = () => {
+    return (
+      <div className="relative z-10 w-full h-full overflow-y-auto px-6 pt-10 pb-16">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-12">
+            <div className="flex justify-center mb-4">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 shadow-lg flex items-center justify-center">
+                <icons.robot className="w-10 h-10 text-white" />
+              </div>
+            </div>
+            <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-blue-400 to-violet-500 bg-clip-text text-transparent mb-2">Welcome</h1>
+            <h2 className="text-2xl font-semibold text-blue-400 mb-3">Dyslexia Support</h2>
+            <p className="text-gray-500 dark:text-gray-400 max-w-2xl mx-auto">Interactive learning tools designed to help with reading, spelling, and language skills</p>
           </div>
-          <h1 className="text-3xl md:text-4xl font-bold text-gray-800 dark:text-white tracking-tight">
-            Dyslexia <span className="text-blue-500">Sparkle</span>
-          </h1>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+            {modules.map((module) => (
+              <ModuleCard
+                key={module.id}
+                {...module}
+                progress={module.key === 'assessment' ? assessmentProgress : undefined}
+                onClick={() => handleModuleClick(module.key)}
+              />
+            ))}
+          </div>
+          <div className="mt-12 max-w-3xl mx-auto bg-[#12171f] dark:bg-[#141a22] border border-gray-800/50 rounded-2xl p-6 text-center shadow-inner">
+            <h3 className="font-semibold text-lg mb-2 flex items-center justify-center gap-2 text-amber-300">
+              <span>🌟</span> Keep Learning!
+            </h3>
+            <p className="text-sm text-gray-400">Every step forward is progress. You&apos;re doing great! Pick an activity and continue your journey.</p>
+          </div>
         </div>
-        <button
-          onClick={() => setIsPanelOpen(true)}
-          className="p-3 rounded-full bg-white dark:bg-gray-800 shadow-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-all"
-        >
-          <icons.settings className="w-6 h-6"/>
-        </button>
-      </header>
-
-      <div className="text-center mb-10">
-        <h2 className="text-2xl font-semibold mb-2">Hello, welcome back!</h2>
-        <p className="text-gray-600 dark:text-gray-400 max-w-lg mx-auto">
-          Choose an activity to start learning and have fun. You can do it!
-        </p>
       </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-        {modules.map((module) => (
-          <ModuleCard
-            key={module.id}
-            {...module}
-            onClick={() => handleModuleClick(module.key)}
-          />
-        ))}
-      </div>
-    </>
-  );
+    );
+  };
 
   const renderView = () => {
     switch(currentView) {
@@ -154,28 +153,36 @@ function App() {
     }
   };
 
+  const isDark = settings.theme === 'dark';
   return (
-    <>
-      <div className="min-h-screen w-full transition-colors duration-300 font-sans">
-        {currentView !== 'vr' && (
-          <div className="absolute top-0 left-0 w-full h-full overflow-hidden z-0">
-            <div className="absolute -bottom-32 -left-20 w-80 h-80 bg-blue-200 dark:bg-blue-900 rounded-full opacity-50 animate-pulse"></div>
-            <div className="absolute -top-20 -right-20 w-96 h-96 bg-purple-200 dark:bg-purple-900 rounded-full opacity-50 animate-pulse animation-delay-3000"></div>
-          </div>
-        )}
-
-        <main className="relative z-10 p-4 sm:p-6 md:p-8 flex items-center justify-center min-h-screen">
-          {renderView()}
-        </main>
+    <div className={`w-full min-h-screen flex font-lexend transition-colors duration-300 ${isDark ? 'bg-[#0b0f14] text-gray-100' : 'bg-white text-gray-800'}`}> 
+      <Sidebar
+        current={currentView === 'dashboard' ? 'dashboard' : currentView}
+        onSelect={(key) => {
+          if (key === 'dashboard') setCurrentView('dashboard');
+          else if (['assessment','spelling','flashcards','vr','story'].includes(key)) setCurrentView(key);
+          else console.log('Not yet implemented:', key);
+        }}
+        theme={settings.theme}
+        toggleTheme={() => setSettings(s => ({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }))}
+      />
+      <div className="flex-1 relative">
+        {/* Settings button floating */}
+        <button
+          onClick={() => setIsPanelOpen(true)}
+          className="hidden md:flex items-center gap-2 absolute top-4 right-4 px-4 py-2 rounded-xl bg-gray-800/60 hover:bg-gray-700/70 text-gray-200 text-sm shadow"
+        >
+          <icons.settings className="w-5 h-5" />
+          Settings
+        </button>
+        {renderView()}
       </div>
-
       <AccessibilityPanel
         settings={settings}
         setSettings={setSettings}
         isOpen={isPanelOpen}
         setIsOpen={setIsPanelOpen}
       />
-
       {showConfetti && (
         <div className="fixed top-0 left-0 w-full h-full pointer-events-none z-50">
           {[...Array(50)].map((_, i) => (
@@ -191,7 +198,7 @@ function App() {
           ))}
         </div>
       )}
-    </>
+    </div>
   );
 }
 
